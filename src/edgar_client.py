@@ -25,9 +25,13 @@ FILING_DOC_URL = "https://www.sec.gov/Archives/edgar/data/{cik_no_zeros}/{access
 # EDGAR asks for <=10 requests/second; we stay well under that.
 REQUEST_DELAY_SECONDS = 0.3
 
+# Without an explicit timeout, a stalled connection hangs forever instead
+# of failing fast -- always set one on network calls.
+REQUEST_TIMEOUT_SECONDS = 15
+
 
 def _get(url: str) -> dict:
-    resp = requests.get(url, headers=BASE_HEADERS)
+    resp = requests.get(url, headers=BASE_HEADERS, timeout=REQUEST_TIMEOUT_SECONDS)
     resp.raise_for_status()
     time.sleep(REQUEST_DELAY_SECONDS)
     return resp.json()
@@ -92,7 +96,7 @@ def fetch_filing_text(url: str) -> str:
     Downloads the raw HTML of a filing document. Text extraction/cleaning
     happens in chunking.py -- we keep this function single-purpose.
     """
-    resp = requests.get(url, headers=BASE_HEADERS)
+    resp = requests.get(url, headers=BASE_HEADERS, timeout=REQUEST_TIMEOUT_SECONDS)
     resp.raise_for_status()
     time.sleep(REQUEST_DELAY_SECONDS)
     return resp.text

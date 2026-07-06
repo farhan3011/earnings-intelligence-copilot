@@ -17,6 +17,7 @@ from tqdm import tqdm
 from src.config import EMBEDDING_MODEL_NAME, CHUNK_SIZE_CHARS, CHUNK_OVERLAP_CHARS
 from src.db import get_engine
 from src.edgar_client import fetch_filing_text
+from src.embedding_utils import embedding_to_pgvector_literal
 
 # Safety cap: some filings (especially 10-Ks with lots of exhibits) can
 # produce an unreasonable number of chunks. Capping keeps the MVP's
@@ -56,14 +57,6 @@ def chunk_text(text_content: str, chunk_size: int, overlap: int) -> list[str]:
         chunks.append(text_content[start:end])
         start += chunk_size - overlap
     return chunks
-
-
-def embedding_to_pgvector_literal(embedding) -> str:
-    """
-    Converts a numpy/list embedding into the string format Postgres'
-    vector type expects for a literal cast, e.g. '[0.1,0.2,0.3]'.
-    """
-    return "[" + ",".join(f"{v:.8f}" for v in embedding) + "]"
 
 
 def process_filing(engine, model, filing_row):

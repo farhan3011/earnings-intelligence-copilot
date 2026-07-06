@@ -31,3 +31,7 @@ FILINGS_LOOKBACK_YEARS = 2
 EMBEDDING_MODEL_NAME = "all-MiniLM-L6-v2"  # small, free, local via sentence-transformers
 CHUNK_SIZE_CHARS = 1500
 CHUNK_OVERLAP_CHARS = 200
+
+# Current stable free-tier Gemini model (as of mid-2026). Centralized here
+# so we only need to update it in one place if Google changes model names again.
+GEMINI_MODEL_NAME = "gemini-2.5-flash"

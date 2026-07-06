@@ -5,3 +5,4 @@ pgvector>=0.2.5
 sentence-transformers>=2.5.0
 sqlalchemy>=2.0.0
 tqdm>=4.66.0
+beautifulsoup4>=4.12.0

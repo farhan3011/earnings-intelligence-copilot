@@ -8,7 +8,7 @@ from dotenv import load_dotenv
 load_dotenv()
 
 DATABASE_URL = os.getenv("DATABASE_URL", "postgresql://localhost/earnings_copilot")
-GEMINI_API_KEY = os.getenv("GEMINI_API_KEY")
+GROQ_API_KEY = os.environ.get("GROQ_API_KEY")
 SEC_USER_AGENT = os.getenv("SEC_USER_AGENT", "Research research@example.com")
 
 # Fixed ticker universe for the MVP (large-cap, clean EDGAR filings/XBRL).
@@ -34,4 +34,4 @@ CHUNK_OVERLAP_CHARS = 200
 
 # Current stable free-tier Gemini model (as of mid-2026). Centralized here
 # so we only need to update it in one place if Google changes model names again.
-GEMINI_MODEL_NAME = "gemini-2.5-flash"
+GROQ_MODEL_NAME = "llama-3.3-70b-versatile" 

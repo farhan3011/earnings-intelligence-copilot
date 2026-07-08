@@ -10,7 +10,7 @@ merge the two answer texts into one coherent narrative. This avoids a
 whole class of citation-hallucination bugs where an LLM asked to "add
 citations" fabricates plausible-looking but wrong ones.
 """
-from src.gemini_client import generate
+from src.groq_client import generate
 from src.schemas import SynthesizedAnswer, FilingCitation, FinancialCitation
 
 

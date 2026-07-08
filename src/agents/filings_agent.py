@@ -17,7 +17,7 @@ from sqlalchemy import text
 from src.config import EMBEDDING_MODEL_NAME
 from src.db import get_engine
 from src.embedding_utils import embedding_to_pgvector_literal
-from src.gemini_client import generate
+from src.groq_client import generate
 
 # Loaded once per process, not per call -- loading the model is the
 # expensive part, encoding a single short query afterward is cheap.

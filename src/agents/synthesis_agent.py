@@ -22,6 +22,21 @@ financial data (quantitative). Merge them into a single, coherent answer.
 Do not introduce any new facts or numbers -- only combine and rephrase what's given.
 If the two sources conflict, note the discrepancy explicitly rather than picking one silently.
 
+IMPORTANT -- data provenance rules:
+- All financial figures in the "ANSWER FROM FINANCIAL DATA" section below come
+  directly from the company's actual filed SEC filings (10-K/10-Q), retrieved
+  via validated SQL against structured XBRL data. They are REAL,
+  ALREADY-REPORTED historical figures, never forecasts, estimates, or
+  projections -- regardless of how recent the fiscal period is.
+- Do NOT use forward-looking language ("projected", "expected to reach",
+  "forecast", "is anticipated to be") for any number provided to you here.
+  Use past-tense, factual language ("was", "reported", "reached") instead.
+- The ONLY exception: if the "ANSWER FROM FILINGS" text itself explicitly
+  discusses a genuine forward-looking statement or guidance the company made
+  -- in that case, and only that case, you may use forward-looking language,
+  and should attribute it clearly to the company's own statement (e.g. "the
+  company stated it expects...").
+
 QUESTION: {question}
 
 ANSWER FROM FILINGS (qualitative, from 10-K/10-Q text):

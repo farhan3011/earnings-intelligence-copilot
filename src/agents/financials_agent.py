@@ -25,6 +25,15 @@ FORBIDDEN_KEYWORDS = re.compile(
     re.IGNORECASE,
 )
 
+# Safety cap on how many raw SQL result rows get stringified into the
+# summarization prompt. See summarize_results() -- this is a second,
+# independent layer of defense; the SCHEMA_DESCRIPTION prompt fix below
+# is meant to stop oversized result sets at the SQL-generation stage
+# itself, but this cap stays in place regardless, since a prompt-level
+# instruction can't be trusted alone (same philosophy as the AND/OR
+# precedence fix: prompt guidance + structural/defensive backstop).
+MAX_ROWS_IN_SUMMARY_PROMPT = 25
+
 SCHEMA_DESCRIPTION = f"""
 Table: financial_facts
 Columns:
@@ -65,6 +74,27 @@ CRITICAL SQL CORRECTNESS RULES:
    EVERY ticker, not just the one asked about. This is a serious
    correctness bug -- avoid it by using IN() instead of chained OR
    whenever possible.
+3. SCOPE FOR BROAD/OPEN-ENDED QUESTIONS: if the question does not specify
+   a particular fiscal year, quarter, or metric (e.g. "give a financial
+   overview", "how has the company performed", "summarize their
+   financials"), do NOT select every concept across all available history.
+   Instead:
+     - Default to the most recent 8 quarters of data (ORDER BY
+       period_end_date DESC LIMIT 32 as a starting point for a single
+       ticker across multiple concepts -- adjust LIMIT proportionally if
+       selecting fewer concepts).
+     - Prefer the highest-level/most representative concepts for an
+       "overview" (Revenues or RevenueFromContractWithCustomerExcludingAssessedTax,
+       NetIncomeLoss, Assets) rather than every available concept, unless
+       the question specifically asks for a detailed/comprehensive
+       breakdown.
+   This matters in practice: an ungated broad query against this schema
+   can return 400+ rows, which is both unnecessary for a natural-language
+   summary and can exceed downstream LLM request-size limits.
+4. If the question DOES ask for full historical detail or explicitly asks
+   to cover "all" periods/years, ignore rule 3's default windowing and
+   query the full range as asked -- rule 3 is a default for vague
+   questions, not a hard ceiling on all queries.
 
 Example of the CORRECT pattern for "Apple's revenue in each of the last
 4 fiscal quarters":
@@ -75,6 +105,15 @@ Example of the CORRECT pattern for "Apple's revenue in each of the last
     AND fiscal_period IN ('Q1', 'Q2', 'Q3', 'Q4')
   ORDER BY period_end_date DESC
   LIMIT 4
+
+Example of the CORRECT pattern for a BROAD question like "Give a
+financial overview of Meta":
+  SELECT concept, fiscal_year, fiscal_period, value, period_end_date
+  FROM financial_facts
+  WHERE ticker = 'META'
+    AND concept IN ('Revenues', 'RevenueFromContractWithCustomerExcludingAssessedTax', 'NetIncomeLoss', 'Assets')
+  ORDER BY period_end_date DESC
+  LIMIT 24
 """
 
 
@@ -171,9 +210,24 @@ def summarize_results(question: str, sql: str, rows: list[dict]) -> str:
     Asks the LLM to turn the raw query result rows into a natural-language
     answer. The LLM only sees the ALREADY-CORRECT numbers here -- it is
     summarizing real data, not generating it.
+
+    Rows are capped at MAX_ROWS_IN_SUMMARY_PROMPT before being included in
+    the prompt -- this only affects how many rows the LLM describes, not
+    which SQL ran or what data was retrieved (raw_rows returned to the
+    caller is always the full, uncapped set).
     """
+    print(f"  [DEBUG-financials] num_rows={len(rows)} rows_char_len={len(str(rows))}")
+
     if not rows:
         return "The query returned no data for this question."
+
+    rows_for_prompt = rows[:MAX_ROWS_IN_SUMMARY_PROMPT]
+    truncated_note = ""
+    if len(rows) > MAX_ROWS_IN_SUMMARY_PROMPT:
+        truncated_note = (
+            f"\n\n(Note: query returned {len(rows)} rows total; showing the first "
+            f"{MAX_ROWS_IN_SUMMARY_PROMPT} for this summary.)"
+        )
 
     prompt = f"""Answer the question below using ONLY the data rows provided.
 Do not add any numbers that are not present in the data. Be concise and precise.
@@ -182,7 +236,7 @@ QUESTION: {question}
 
 SQL QUERY USED: {sql}
 
-DATA ROWS: {rows}
+DATA ROWS: {rows_for_prompt}{truncated_note}
 
 ANSWER:"""
 

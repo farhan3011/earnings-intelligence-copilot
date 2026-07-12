@@ -1,6 +1,6 @@
 """
 Filings Agent -- answers questions by retrieving relevant chunks of
-SEC filing text (via pgvector similarity search) and asking Gemini to
+SEC filing text (via pgvector similarity search) and asking the LLM to
 answer using only that retrieved context, with citations back to the
 source filing.
 
@@ -92,15 +92,26 @@ def retrieve_chunks(question: str, ticker: str | None = None, top_k: int = 5) ->
 
 def build_prompt(question: str, chunks: list[dict]) -> str:
     """
-    Constructs the prompt sent to Gemini: the question, plus numbered
+    Constructs the prompt sent to the LLM: the question, plus numbered
     context passages, with explicit instructions to only answer from
     the given context and to cite which passage(s) support each claim.
+
+    Each chunk is truncated to MAX_CHUNK_CHARS_IN_PROMPT before inclusion.
+    This is a real constraint, not cosmetic: Groq's llama-3.3-70b-versatile
+    free tier caps requests at 12,000 tokens/minute (TPM), and some
+    tickers (confirmed: META, AMZN) retrieve chunks large enough that
+    5 uncapped chunks alone can exceed that limit, causing a 413 on
+    every single query for that ticker -- not just in eval, in production
+    too.
     """
+    MAX_CHUNK_CHARS_IN_PROMPT = 1500
+
     context_blocks = []
     for i, chunk in enumerate(chunks, start=1):
+        truncated_text = chunk['chunk_text'][:MAX_CHUNK_CHARS_IN_PROMPT]
         context_blocks.append(
             f"[Passage {i}] (Source: {chunk['ticker']} {chunk['form_type']} filed {chunk['filing_date']})\n"
-            f"{chunk['chunk_text']}"
+            f"{truncated_text}"
         )
     context_text = "\n\n".join(context_blocks)
 
@@ -119,7 +130,7 @@ ANSWER (with passage citations):"""
 def answer_from_filings(question: str, ticker: str | None = None, top_k: int = 5) -> dict:
     """
     Full pipeline: retrieve relevant chunks, build a grounded prompt,
-    call Gemini, and return the answer alongside the sources used --
+    call the LLM, and return the answer alongside the sources used --
     so the citation can be verified against real source_urls, not just
     trusted blindly.
     """
@@ -129,6 +140,7 @@ def answer_from_filings(question: str, ticker: str | None = None, top_k: int = 5
         return {
             "answer": "No relevant filing content found for this query.",
             "sources": [],
+            "contexts": [],
         }
 
     prompt = build_prompt(question, chunks)
@@ -144,7 +156,11 @@ def answer_from_filings(question: str, ticker: str | None = None, top_k: int = 5
         for c in chunks
     ]
 
-    return {"answer": answer_text, "sources": sources}
+    return {
+        "answer": answer_text,
+        "sources": sources,
+        "contexts": [c["chunk_text"] for c in chunks],  # raw retrieved text, needed for RAGAS scoring
+    }
 
 
 if __name__ == "__main__":

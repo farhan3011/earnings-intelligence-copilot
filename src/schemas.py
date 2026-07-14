@@ -26,3 +26,5 @@ class SynthesizedAnswer(BaseModel):
     answer: str
     filing_citations: list[FilingCitation]
     financial_citations: list[FinancialCitation]
+    contradiction_detected: bool = False
+    contradiction_note: str | None = None

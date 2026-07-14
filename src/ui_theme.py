@@ -207,7 +207,8 @@ def get_provenance_status(metadata: dict, content: str) -> tuple[str, str]:
     metadata = metadata or {}
     if metadata.get("error"):
         return "ERROR", "status-error"
-
+    if metadata.get("contradiction_detected"):
+        return "INCONSISTENCY FLAGGED", "status-caution"
     content_lower = (content or "").lower()
     if "coverage note" in content_lower:
         return "PARTIAL COVERAGE", "status-caution"

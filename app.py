@@ -88,10 +88,16 @@ def render_message_details(metadata: dict):
     financial_citations = metadata.get("financial_citations", [])
     filing_citations = metadata.get("filing_citations", [])
 
-    if not financial_citations and not filing_citations:
+    if not financial_citations and not filing_citations and not metadata.get("contradiction_detected"):
         return
 
     with st.expander("Show sources & details"):
+        if metadata.get("contradiction_detected"):
+            st.warning(
+                f"⚠ Cross-check flagged a possible inconsistency: "
+                f"{metadata.get('contradiction_note', 'no detail available')}"
+            )
+
         if financial_citations:
             st.markdown("**Financial data used:**")
             for fc in financial_citations:
@@ -216,6 +222,8 @@ def main():
                     metadata = {
                         "financial_citations": [citation_to_dict(c) for c in result.financial_citations],
                         "filing_citations": [citation_to_dict(c) for c in result.filing_citations],
+                        "contradiction_detected": result.contradiction_detected,
+                        "contradiction_note": result.contradiction_note,
                     }
                 except Exception as e:
                     answer_text = classify_error(e)
